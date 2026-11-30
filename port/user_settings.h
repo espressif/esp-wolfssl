@@ -94,6 +94,9 @@
 #ifdef CONFIG_WOLFSSL_HAVE_OCSP
 #define HAVE_OCSP
 #define HAVE_CERTIFICATE_STATUS_REQUEST
+/* OCSP uses gethostbyname(), HOSTENT and SOMAXCONN */
+#include <sys/socket.h>
+#include <netdb.h>
 #endif
 
 /* do not use wolfssl defined app_main function used to test esp-wolfssl */
