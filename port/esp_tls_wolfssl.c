@@ -27,6 +27,8 @@
 
 #include "wolfssl/ssl.h"
 #include "wolfssl/wolfcrypt/settings.h"
+#include "wolfssl/wolfcrypt/hash.h"
+#include "wolfssl/wolfcrypt/coding.h"
 
 /* wolfSSL-specific error codes (not in esp_tls_errors.h for custom stack).
  * Offset 0x100 is far above the mbedTLS codes in esp_tls_errors.h (<= 0x1D),
@@ -776,6 +778,36 @@ static inline unsigned int esp_wolfssl_psk_client_cb(WOLFSSL* ssl, const char* h
 }
 #endif /* CONFIG_ESP_TLS_PSK_VERIFICATION */
 
+/* Hash for esp_crypto_sha1() */
+static int esp_wolfssl_crypto_sha1(void *user_ctx, const unsigned char *input, size_t ilen, unsigned char output[20])
+{
+    (void)user_ctx;
+    if (wc_ShaHash(input, (word32)ilen, output) != 0) {
+        return -1;
+    }
+    return 0;
+}
+
+/* Base64 for esp_crypto_base64_encode() */
+static int esp_wolfssl_crypto_base64_encode(void *user_ctx, unsigned char *dst, size_t dlen, size_t *olen,
+                                            const unsigned char *src, size_t slen)
+{
+    (void)user_ctx;
+    if (slen == 0) {
+        *olen = 0;
+        return 0;
+    }
+    size_t needed = (slen + 2) / 3 * 4 + 1; /* + '\0' */
+    if (dst == NULL || dlen < needed) {
+        *olen = needed;
+        return -0x002A;
+    }
+    word32 len = (word32)dlen;
+    int ret = Base64_Encode_NoNl(src, (word32)slen, dst, &len);
+    *olen = len;
+    return ret;
+}
+
 static const esp_tls_stack_ops_t esp_wolfssl_stack_ops = {
     .version = ESP_TLS_STACK_OPS_VERSION,
     .create_ssl_handle = esp_wolfssl_create_ssl_handle,
@@ -793,6 +825,8 @@ static const esp_tls_stack_ops_t esp_wolfssl_stack_ops = {
     .get_ciphersuites_list = esp_wolfssl_get_ciphersuites_list,
     .server_session_create = esp_wolfssl_server_session_create,
     .server_session_delete = esp_wolfssl_server_session_delete,
+    .crypto_sha1 = esp_wolfssl_crypto_sha1,
+    .crypto_base64_encode = esp_wolfssl_crypto_base64_encode,
 };
 
 esp_err_t esp_wolfssl_register_stack(void)
