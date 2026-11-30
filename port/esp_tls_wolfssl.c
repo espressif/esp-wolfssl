@@ -701,6 +701,9 @@ static void esp_wolfssl_server_session_delete(void *user_ctx, esp_tls_t *tls)
     (void)user_ctx;
     if (tls != NULL) {
         esp_wolfssl_cleanup(tls);
+        /* like esp_mbedtls_server_session_delete() */
+        esp_tls_internal_event_tracker_destroy(tls->error_handle);
+        free(tls);
     }
 }
 
